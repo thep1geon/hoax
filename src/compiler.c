@@ -69,18 +69,18 @@ static inline void patch_jmp(struct compiler* compiler, u32 jmp_save) {
 
 u8 compile(struct compiler* compiler) {
     u8 ret;
-    u32 ptr;
+    struct expr* expr;
 
     ret = COMPILE_OK;
 
-    while ((ptr = read_expr(&compiler->reader)) != 0) {
+    while ((expr = read_expr(&compiler->reader)) != 0) {
 
         /* If we failed to read an expression we can propagate that up */
-        if (ptr == READER_ERROR) {
+        if (expr == READER_ERROR) {
             return COMPILE_READER_ERROR;
         }
 
-        ret = compile_expr(compiler, EXPR(ptr));
+        ret = compile_expr(compiler, expr);
 
         if (ret != COMPILE_OK) break;
     }
@@ -90,10 +90,10 @@ u8 compile(struct compiler* compiler) {
     return ret;
 }
 
-u8 compile_expr(struct compiler* compiler, struct expr expr) {
-    switch ((enum expr_type)expr.type) {
+u8 compile_expr(struct compiler* compiler, struct expr* expr) {
+    switch ((enum expr_type)expr->type) {
         case EXPR_INTEGER:
-            emit_constant(compiler, expr);
+            emit_constant(compiler, *expr);
             break;
         case EXPR_CONS:
             return compile_list(compiler, expr);
@@ -108,29 +108,29 @@ u8 compile_expr(struct compiler* compiler, struct expr expr) {
     return COMPILE_OK;
 }
 
-u8 compile_symbol(struct compiler* compiler, struct expr expr) {
+u8 compile_symbol(struct compiler* compiler, struct expr* expr) {
     /* 
      * We probably won't have to do the whole table thing for symbols because
      * I don't foresee having to lookup that many more symbols
      * */
-    if (expr.length == 1 && memcmp(expr.symbol, "t", 1) == 0) {
+    if (expr->length == 1 && memcmp(expr->symbol, "t", 1) == 0) {
         emit_byte(compiler, OP_TRUE);
-    } else if (expr.length == 1 && memcmp(expr.symbol, "f", 1) == 0) {
+    } else if (expr->length == 1 && memcmp(expr->symbol, "f", 1) == 0) {
         emit_byte(compiler, OP_FALSE);
-    } else if (expr.length == 3 && memcmp(expr.symbol, "nil", 3) == 0) {
+    } else if (expr->length == 3 && memcmp(expr->symbol, "nil", 3) == 0) {
         emit_byte(compiler, OP_NIL);
     } else {
-        emit_constant(compiler, expr);
+        emit_constant(compiler, *expr);
         emit_byte(compiler, OP_LOAD_VAR);
     }
 
     return COMPILE_OK;
 }
 
-u8 compile_list(struct compiler* compiler, struct expr expr) {
+u8 compile_list(struct compiler* compiler, struct expr* expr) {
     if (!symbolp(CAR(expr))) {
         fprintf(stderr, "(%d:%d) error: the first element of a list must be a symbol:\n\t'",
-                expr.loc.line, expr.loc.column);
+                expr->loc.line, expr->loc.column);
         expr_fprint(stderr, expr);
         fprintf(stderr, "'\n");
         return COMPILE_EXPECTED_SYMBOL;
@@ -143,24 +143,24 @@ u8 compile_list(struct compiler* compiler, struct expr expr) {
      * @TODO: Create another table of special forms and their respective
      *        compilation function.
      * */
-    if (memcmp(CAR(expr).symbol, "if", 2) == 0)
+    if (memcmp(CAR(expr)->symbol, "if", 2) == 0)
         return compile_if(compiler, expr);
-    else if (memcmp(CAR(expr).symbol, "defvar", 6) == 0)
+    else if (memcmp(CAR(expr)->symbol, "defvar", 6) == 0)
         return compile_defvar(compiler, expr);
 
     return compile_function(compiler, expr);
 }
 
-u8 compile_if(struct compiler* compiler, struct expr expr) {
-    struct expr condition;
-    struct expr then_branch;
-    struct expr else_branch;
+u8 compile_if(struct compiler* compiler, struct expr* expr) {
+    struct expr* condition;
+    struct expr* then_branch;
+    struct expr* else_branch;
     u32 jmf_save, jmp_save;
     u8 ret;
 
-    if (expr.length != 4) {
+    if (expr->length != 4) {
         fprintf(stderr, "(%d:%d) error: if expressions must have 4 parts:\n\t'",
-                expr.loc.line, expr.loc.column);
+                expr->loc.line, expr->loc.column);
         expr_fprint(stderr, expr);
         fprintf(stderr, "'\n");
         return COMPILE_EXPECTED_ARGS;
@@ -190,14 +190,14 @@ u8 compile_if(struct compiler* compiler, struct expr expr) {
     return COMPILE_OK;
 }
 
-u8 compile_defvar(struct compiler* compiler, struct expr expr)  {
+u8 compile_defvar(struct compiler* compiler, struct expr* expr)  {
     u8 ret;
-    struct expr name;
-    struct expr value;
+    struct expr* name;
+    struct expr* value;
 
-    if (expr.length != 3) {
+    if (expr->length != 3) {
         fprintf(stderr, "(%d:%d) error: defvar expressions must have 3 parts:\n\t'",
-                expr.loc.line, expr.loc.column);
+                expr->loc.line, expr->loc.column);
         expr_fprint(stderr, expr);
         fprintf(stderr, "'\n");
         return COMPILE_EXPECTED_ARGS;
@@ -208,7 +208,7 @@ u8 compile_defvar(struct compiler* compiler, struct expr expr)  {
 
     if (!symbolp(name)) {
         fprintf(stderr, "(%d:%d) error: defvar expects a symbol as the first arg:\n\t'",
-                expr.loc.line, expr.loc.column);
+                expr->loc.line, expr->loc.column);
         expr_fprint(stderr, expr);
         fprintf(stderr, "'\n");
         return COMPILE_EXPECTED_SYMBOL;
@@ -217,15 +217,14 @@ u8 compile_defvar(struct compiler* compiler, struct expr expr)  {
     ret = compile_expr(compiler, value);
     if (ret != COMPILE_OK) return ret;
 
-    emit_constant(compiler, name);
+    emit_constant(compiler, *name);
 
     emit_byte(compiler, OP_STORE_VAR);
-
 
     return COMPILE_OK;
 }
 
-u8 compile_function(struct compiler* compiler, struct expr expr) {
+u8 compile_function(struct compiler* compiler, struct expr* expr) {
     u8 ret;
 
     if ((ret = compile_builtin_function(compiler, expr)) != COMPILE_UNKOWN_FUNCTION) {
@@ -234,21 +233,21 @@ u8 compile_function(struct compiler* compiler, struct expr expr) {
 
     ret = compile_args(compiler, CDR(expr));
     if (ret != COMPILE_OK) return ret;
-    emit_constant(compiler, CAR(expr));
+    emit_constant(compiler, *CAR(expr));
     emit_byte(compiler, OP_CALL);
 
     return COMPILE_OK;
 }
 
-u8 compile_builtin_function(struct compiler* compiler, struct expr expr) {
+u8 compile_builtin_function(struct compiler* compiler, struct expr* expr) {
     u8 ret;
 
     struct option(builtin_function_info) fn = {0};
 
-    struct expr car = CAR(expr);
-    struct expr args = CDR(expr);
+    struct expr* car = CAR(expr);
+    struct expr* args = CDR(expr);
 
-    struct slice(char) fn_name = {car.symbol, car.length};
+    struct slice(char) fn_name = {car->symbol, car->length};
 
     fn = smap__builtin_function_info_get(&compiler->builtins, fn_name);
 
@@ -257,9 +256,9 @@ u8 compile_builtin_function(struct compiler* compiler, struct expr expr) {
     }
 
     /* do a compile time check of the number of arguments required by that function */
-    if (args.length != fn.item.arity) {
+    if (args->length != fn.item.arity) {
         fprintf(stderr, "(%d:%d) error: '%.*s' takes %d arguments but only %d were provided\n", 
-                car.loc.line, car.loc.column, car.length, car.symbol, fn.item.arity, args.length);
+                car->loc.line, car->loc.column, car->length, car->symbol, fn.item.arity, args->length);
         return COMPILE_MISSING_FUNCTION_ARGS;
     }
 
@@ -271,7 +270,7 @@ u8 compile_builtin_function(struct compiler* compiler, struct expr expr) {
     return COMPILE_OK;
 }
 
-u8 compile_args(struct compiler* compiler, struct expr expr) {
+u8 compile_args(struct compiler* compiler, struct expr* expr) {
     u8 ret;
 
     if (!consp(expr)) return COMPILE_OK;

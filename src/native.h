@@ -3,10 +3,10 @@
 
 struct expr;
 
-typedef struct expr(*native_fn)(struct expr args);
+typedef struct expr*(*native_fn)(struct expr* args);
 
-struct expr native_display(struct expr args);
-struct expr native_hello(struct expr args);
-struct expr native_add(struct expr args);
+struct expr* native_display(struct expr* args);
+struct expr* native_hello(struct expr* args);
+struct expr* native_add(struct expr* args);
 
 #endif  /* __NATIVE_H */

@@ -94,10 +94,10 @@ static inline void skip_comment(struct reader* reader) {
     advance(reader);
 }
 
-u32 read_expr(struct reader* reader) {
+struct expr* read_expr(struct reader* reader) {
 read_expr_begin:
     struct file_location loc;
-    u32 ptr;
+    struct expr* expr;
 
     skip_space(reader);
 
@@ -115,18 +115,19 @@ read_expr_begin:
 
     if (char_at(reader) == '(') {
         advance(reader);
-        ptr = read_cons(reader);
+        expr = read_cons(reader);
     } else {
-        ptr = read_atom(reader);
+        expr = read_atom(reader);
     }
 
-    if (ptr != READER_ERROR) {
-        EXPR(ptr).loc = loc;
+    if (expr != READER_ERROR) {
+        expr->loc = loc;
     }
-    return ptr;
+
+    return expr;
 }
 
-u32 read_atom(struct reader* reader) {
+struct expr* read_atom(struct reader* reader) {
     if (is_digit(char_at(reader))) {
         return read_integer(reader);
     }
@@ -151,7 +152,7 @@ u32 read_atom(struct reader* reader) {
     return READER_ERROR;
 }
 
-u32 read_integer(struct reader* reader) {
+struct expr* read_integer(struct reader* reader) {
     char buf[32] = {0};
     usize buf_ptr = 0;
     i64 integer;
@@ -169,7 +170,7 @@ u32 read_integer(struct reader* reader) {
     return expr_new_integer(integer);
 }
 
-u32 read_symbol(struct reader* reader) {
+struct expr* read_symbol(struct reader* reader) {
     char symbol_buffer[256] = {0};
     u8 length = 0;
     char* symbol;
@@ -190,9 +191,9 @@ u32 read_symbol(struct reader* reader) {
  * @TODO: See if there is a better way to calculate the length of a list without
  *  having to traverse the list multiple times.
  * */
-u32 read_cons(struct reader* reader) {
-    u32 car;
-    u32 cons;
+struct expr* read_cons(struct reader* reader) {
+    struct expr* car;
+    struct expr* cons;
 
     skip_space(reader);
 
@@ -221,7 +222,7 @@ u32 read_cons(struct reader* reader) {
 
     if (reader->error_code != 0) return READER_ERROR;
 
-    EXPR(cons).length = expr_cons_length(EXPR(cons));
+    cons->length = expr_cons_length(cons);
 
     return cons;
 }

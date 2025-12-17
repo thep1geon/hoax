@@ -2,6 +2,7 @@
 
 #include "vm.h"
 #include "module.h"
+
 void vm_init(struct vm* vm) {
     vm_set_global(vm, STRING("#display"), expr_create_native(native_display, 1));
     vm_set_global(vm, STRING("#hello"), expr_create_native(native_hello, 0));
@@ -24,8 +25,8 @@ u16 vm_fetch_u16(struct vm* vm) {
     return ((u16)(*(vm->ip - 2)) << 8) | *(vm->ip - 1);
 }
 
-struct expr vm_get_const(struct vm* vm, u8 const_index) {
-    return vm->module->constants.at[const_index];
+struct expr* vm_get_const(struct vm* vm, u8 const_index) {
+    return &vm->module->constants.at[const_index];
 }
 
 void vm_dump_globals(struct vm* vm) {
@@ -39,7 +40,7 @@ void vm_dump_globals(struct vm* vm) {
         if (!slot.occupied) continue;
 
         fprintf(stderr, "Key: %.*s, Value: ", STRINGF(slot.key));
-        expr_fprintln(stderr, slot.value);
+        expr_fprintln(stderr, &slot.value);
     }
 }
 
@@ -67,12 +68,12 @@ struct expr vm_set_global(struct vm* vm, struct slice(char) name, struct expr ex
     }
 }
 
-struct expr vm_load_var(struct vm* vm, struct slice(char) name) {
-    struct expr expr = expr_create_nil();
+struct expr* vm_load_var(struct vm* vm, struct slice(char) name) {
+    struct expr* expr = expr_new_nil();
     struct option(expr) opt_expr;
 
     if ((opt_expr = __vm_get_global(vm, name)).is_some) {
-        expr = opt_expr.item;
+        *expr = opt_expr.item;
     } else {
         fprintf(stderr, "%.*s is not defined\n", STRINGF(name));
     }
@@ -80,10 +81,10 @@ struct expr vm_load_var(struct vm* vm, struct slice(char) name) {
     return expr;
 }
 
-struct expr vm_store_var(struct vm* vm, struct slice(char) name) {
-    struct expr expr = vm_pop(vm);
+struct expr* vm_store_var(struct vm* vm, struct slice(char) name) {
+    struct expr* expr = vm_pop(vm);
 
-    vm_set_global(vm, name, expr);
+    vm_set_global(vm, name, *expr);
 
     return expr;
 }
@@ -95,22 +96,23 @@ struct expr vm_store_var(struct vm* vm, struct slice(char) name) {
  * expects multiple arguments and more were provided than needed.  With the way
  * it works now, the last arguments are on the ones passed into the function.
  * */
-struct expr vm_function_call(struct vm* vm, struct slice(char) name) {
+struct expr* vm_function_call(struct vm* vm, struct slice(char) name) {
     u8 arity;
-    struct expr arg, func;
-    u32 args;
+    struct expr* arg;
+    struct expr* func;
+    struct expr* args;
 
 
     func = vm_load_var(vm, name);
 
     /* the function was not found */
     if (nilp(func)) {
-        return expr_create_nil();
+        return expr_new_nil();
     }
 
     assert(nativep(func));
 
-    arity = func.arity;
+    arity = func->arity;
 
     args = 0;
 
@@ -123,26 +125,28 @@ struct expr vm_function_call(struct vm* vm, struct slice(char) name) {
 
     args = expr_cons_reverse(args);
 
-    return expr_native_call(func, EXPR(args));
+    return expr_native_call(func, args);
 }
 
-struct expr vm_push(struct vm* vm, struct expr expr) {
-    return vm->stack[vm->sp++] = expr;
+struct expr* vm_push(struct vm* vm, struct expr expr) {
+    vm->stack[vm->sp++] = expr;
+    return &vm->stack[vm->sp-1];
 }
 
-struct expr vm_pop(struct vm* vm) {
-    if (vm->sp == 0) return expr_create_nil();
-    return vm->stack[--vm->sp];
+struct expr* vm_pop(struct vm* vm) {
+    if (vm->sp == 0) return expr_new_nil();
+    return &vm->stack[--vm->sp];
 }
 
-struct expr vm_peek(struct vm* vm) {
-    if (vm->sp == 0) return expr_create_nil();
-    return vm->stack[vm->sp - 1];
+struct expr* vm_peek(struct vm* vm) {
+    if (vm->sp == 0) return expr_new_nil();
+    return &vm->stack[vm->sp - 1];
 }
 
-struct expr vm_run(struct vm* vm, struct module* module) {
-    struct expr expr, a, b;
-    u32 a_ptr, b_ptr;
+struct expr* vm_run(struct vm* vm, struct module* module) {
+    struct expr* expr;
+    struct expr* a;
+    struct expr* b;
     u8 inst;
     u16 jump_offset;
 
@@ -154,41 +158,41 @@ struct expr vm_run(struct vm* vm, struct module* module) {
         switch ((enum op_code)inst) {
             case OP_CONSTANT:
                 expr = vm_get_const(vm, vm_fetch_u8(vm));
-                vm_push(vm, expr);
+                vm_push(vm, *expr);
                 break;
             case OP_LOAD_VAR:
                 expr = vm_pop(vm);
                 assert(symbolp(expr));
-                vm_push(vm, vm_load_var(
+                vm_push(vm, *vm_load_var(
                     vm,
-                    (struct slice(char)){.ptr = expr.symbol, .length = expr.length}
+                    (struct slice(char)){.ptr = expr->symbol, .length = expr->length}
                 ));
                 break;
             case OP_STORE_VAR:
                 expr = vm_pop(vm);
                 assert(symbolp(expr));
-                vm_push(vm, vm_store_var(
+                vm_push(vm, *vm_store_var(
                     vm,
-                    (struct slice(char)){.ptr = expr.symbol, .length = expr.length}
+                    (struct slice(char)){.ptr = expr->symbol, .length = expr->length}
                 ));
                 break;
             case OP_ADD:
                 a = vm_pop(vm);
                 b = vm_pop(vm);
                 assert(integerp(a) && integerp(b) && "Both operands must be integers for OP_ADD");
-                vm_push(vm, expr_create_integer(a.integer + b.integer));
+                vm_push(vm, expr_create_integer(a->integer + b->integer));
                 break;
             case OP_SUB:
                 a = vm_pop(vm);
                 b = vm_pop(vm);
                 assert(integerp(a) && integerp(b) && "Both operands must be integers for OP_SUB");
-                vm_push(vm, expr_create_integer(b.integer - a.integer));
+                vm_push(vm, expr_create_integer(b->integer - a->integer));
                 break;
             case OP_MUL:
                 a = vm_pop(vm);
                 b = vm_pop(vm);
                 assert(integerp(a) && integerp(b) && "Both operands must be integers for OP_MUL");
-                vm_push(vm, expr_create_integer(a.integer * b.integer));
+                vm_push(vm, expr_create_integer(a->integer * b->integer));
                 break;
             case OP_DIV:
                 UNIMPLEMENTED();
@@ -212,28 +216,28 @@ struct expr vm_run(struct vm* vm, struct module* module) {
                 /* the name of the function */
                 expr = vm_pop(vm);
                 assert(symbolp(expr));
-                vm_push(vm, vm_function_call(
+                vm_push(vm, *vm_function_call(
                     vm,
-                    (struct slice(char)){.ptr = expr.symbol, .length = expr.length}
+                    (struct slice(char)){.ptr = expr->symbol, .length = expr->length}
                 ));
                 break;
             case OP_NIL:
                 vm_push(vm, expr_create_nil());
                 break;
             case OP_CONS:
-                a_ptr = expr_box(vm_pop(vm));
-                b_ptr = expr_box(vm_pop(vm));
-                vm_push(vm, expr_create_cons(b_ptr, a_ptr));
+                a = vm_pop(vm);
+                b = vm_pop(vm);
+                vm_push(vm, expr_create_cons(b, a));
                 break;
             case OP_CAR:
                 expr = vm_peek(vm);
                 assert(consp(expr));
-                vm_push(vm, CAR(vm_peek(vm)));
+                vm_push(vm, *CAR(vm_peek(vm)));
                 break;
             case OP_CDR:
                 expr = vm_peek(vm);
                 assert(consp(expr));
-                vm_push(vm, CDR(vm_peek(vm)));
+                vm_push(vm, *CDR(vm_peek(vm)));
                 break;
             case OP_TOGGLE_DEBUG:
                 vm->debug = !vm->debug;
@@ -250,6 +254,6 @@ struct expr vm_run(struct vm* vm, struct module* module) {
         inst = vm_fetch_u8(vm);
     }
 
-    return expr_create_nil();
+    return expr_new_nil();
 }
 

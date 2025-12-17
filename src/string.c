@@ -17,7 +17,7 @@ bool string_equal(struct slice(char) a, struct slice(char) b) {
 }
 
 u64 string_hash(struct slice(char) key) {
-    u64 P = 1571;
+    u64 P = 2468047;
     u64 hash = 0; 
     u64 p = P;
 

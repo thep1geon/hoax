@@ -17,7 +17,7 @@
 /* @TODO: Implement readline functionality into the repl for a better experience */
 void repl() {
     struct slice(char) input;
-    struct expr expr;
+    struct expr* expr;
     char input_buffer[INPUT_BUFFER_CAP];
 
     struct vm vm = {0};
@@ -56,17 +56,16 @@ void repl() {
 
         if (vm.running)
             printf("(hoax)>> ");
-
     }
 
-    if (vm.running)
+    if (vm.running) {
         putchar('\n');
+    }
 
     if (compiler.module)
         module_destroy(compiler.module);
 
     compiler_destroy(&compiler);
-    DYNARRAY_FREE(&exprs);
     arena_destroy(&expr_arena);
     vm_destroy(&vm);
 }
@@ -111,7 +110,6 @@ void file(char* filename) {
 
     module_destroy(compiler.module);
     compiler_destroy(&compiler);
-    DYNARRAY_FREE(&exprs);
     arena_destroy(&expr_arena);
     vm_destroy(&vm);
 }

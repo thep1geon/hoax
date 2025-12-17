@@ -38,13 +38,13 @@ void compiler_init(struct compiler* compiler, struct slice(char) src, struct mod
 void compiler_destroy(struct compiler* compiler);
 
 u8 compile(struct compiler* compiler);
-u8 compile_expr(struct compiler* compiler, struct expr expr);
-u8 compile_symbol(struct compiler* compiler, struct expr expr);
-u8 compile_list(struct compiler* compiler, struct expr expr);
-u8 compile_if(struct compiler* compiler, struct expr expr);
-u8 compile_defvar(struct compiler* compiler, struct expr expr);
-u8 compile_builtin_function(struct compiler* compiler, struct expr expr);
-u8 compile_function(struct compiler* compiler, struct expr expr);
-u8 compile_args(struct compiler* compiler, struct expr expr);
+u8 compile_expr(struct compiler* compiler, struct expr* expr);
+u8 compile_symbol(struct compiler* compiler, struct expr* expr);
+u8 compile_list(struct compiler* compiler, struct expr* expr);
+u8 compile_if(struct compiler* compiler, struct expr* expr);
+u8 compile_defvar(struct compiler* compiler, struct expr* expr);
+u8 compile_builtin_function(struct compiler* compiler, struct expr* expr);
+u8 compile_function(struct compiler* compiler, struct expr* expr);
+u8 compile_args(struct compiler* compiler, struct expr* expr);
 
 #endif  /*__COMPILER_H*/

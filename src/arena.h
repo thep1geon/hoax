@@ -3,12 +3,12 @@
 
 #include "common.h"
 
-#define ARENA_DEFAULT_CAP (KILOBYTES(4))
+#define ARENA_DEFAULT_CAP (KILOBYTES(1000))
 
 struct arena {
     void* mem_start;
     void* mem_cursor;
-    usize capacity; /**/
+    usize capacity;
 };
 
 struct arena arena_create(usize capacity);

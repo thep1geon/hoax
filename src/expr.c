@@ -144,6 +144,7 @@ void expr_println(struct expr* expr) {
 }
 
 void expr_fprint(FILE* stream, struct expr* expr) {
+    if (!expr) return;
     switch ((enum expr_type) expr->type) {
         case EXPR_NIL:
             fprintf(stream, "nil");
@@ -176,6 +177,7 @@ void expr_fprintln(FILE* stream, struct expr* expr) {
 }
 
 bool expr_is_truthy(struct expr* expr) {
+    if (!expr) return false;
     switch (expr->type) {
         case EXPR_NIL:
             return false;

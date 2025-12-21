@@ -108,6 +108,7 @@ void file(char* filename) {
         vm_run(&vm, compiler.module);
     }
 
+    free(file_contents);
     module_destroy(compiler.module);
     compiler_destroy(&compiler);
     arena_destroy(&expr_arena);
